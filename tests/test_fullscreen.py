@@ -116,19 +116,19 @@ class FullScreenTests(unittest.TestCase):
     def test_every_screen_opens_and_returns(self):
         s = Session(self.cfg)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"1")
+        s.send(b"1\r")
         s.read_until(b"HEALTH SCORE")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"2")
+        s.send(b"2\r")
         s.read_until(b"CPU LOAD")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"3")
+        s.send(b"3\r")
         s.read_until(b"TOP PROCESSES")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"4")
+        s.send(b"4\r")
         s.read_until(b"CONFIGURATION")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
@@ -156,9 +156,9 @@ class FullScreenTests(unittest.TestCase):
     def test_configuration_saves_permanently(self):
         s = Session(self.cfg)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"4")
+        s.send(b"4\r")
         s.read_until(b"CONFIGURATION")
-        s.send(b"3")  # toggle colors off
+        s.send(b"3\r")  # toggle colors off
         s.read_until(b"Saved.")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
@@ -188,7 +188,7 @@ class TouchTests(unittest.TestCase):
     def test_footer_button_tap_goes_back(self):
         s = Session(self.tmp.name, cols=100, rows=30)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"2")
+        s.send(b"2\r")
         s.read_until(b"CPU LOAD")
         # footer is the last row. " [r] Refresh " takes columns 1-13, so "[b] Back" spans 14-23.
         s.send(b"\x1b[<0;16;30M")

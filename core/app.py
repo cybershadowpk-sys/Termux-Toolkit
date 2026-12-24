@@ -124,6 +124,7 @@ class App:
         self.anim_due = 0.0
         self.row_targets = {}   # body line index -> route, for tappable menu rows
         self.buttons = []       # (first_col, last_col, key) for tappable footer buttons
+        self.input_buf = ""     # digits typed on the SELECT line, chosen with Enter
 
     # ----- helpers -----
 
@@ -255,8 +256,40 @@ class App:
         apply_runtime(cfg)
         self.status = "Saved."
 
+    def submit(self):
+        """Enter pressed: act on the typed number."""
+        text = normalize_choice(self.input_buf)
+        self.input_buf = ""
+        if not text:
+            return
+        if self.route == "dashboard":
+            if text in ROUTE_KEYS.values() or text in ROUTE_KEYS:
+                self.go(ROUTE_KEYS.get(text, text))
+            elif text == "0":
+                self.quit = True
+            else:
+                self.status = f"No option {text}. Choose 1 to 4, or 0 to exit."
+        elif self.route == "config":
+            if text in ("1", "2", "3", "4", "5", "6", "7"):
+                self.change_setting(text)
+            else:
+                self.status = f"No setting {text}. Choose 1 to 7."
+        else:
+            self.status = "Numbers work on the dashboard and configuration. Use the letters here."
+
     def handle(self, key):
         self.status = ""
+        if key == "enter":
+            self.submit()
+            return
+        if key == "backspace":
+            self.input_buf = self.input_buf[:-1]
+            return
+        if len(key) == 1 and key.isdigit():
+            if len(self.input_buf) < 2:
+                self.input_buf += key
+            return
+        self.input_buf = ""  # any other key cancels a half-typed number
         if key == "q":
             self.quit = True
             return
@@ -288,13 +321,15 @@ class App:
             elif key == "s" and self.sys_data is not None:
                 path = sysinfo.save_report(self.sys_data, ROOT / "logs")
                 self.status = f"Saved: {path.name}"
-        elif self.route == "config" and key in "1234567" and len(key) == 1:
-            self.change_setting(key)
 
     def footer(self):
         """Footer text. Also records where each button sits so taps can be matched."""
         self.buttons = []
-        text = f" \u25cf {self.status}   " if self.status else ""  # status first, so it is never cut off
+        text = ""
+        if self.route in ("dashboard", "config"):
+            text += f" SELECT \u203a {self.input_buf}_   "  # number line: type, then Enter
+        if self.status:
+            text += f" \u25cf {self.status}   "  # status before the buttons, so it is never cut off
         for key, label in BUTTONS.get(self.route, []):
             segment = f" [{key}] {label} "
             self.buttons.append((len(text) + 1, len(text) + len(segment), key))

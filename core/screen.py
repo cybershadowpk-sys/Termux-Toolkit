@@ -143,6 +143,10 @@ class Screen:
         if not data:
             return "q"  # terminal closed
         char = data.decode("utf-8", "ignore")
+        if char in ("\r", "\n"):
+            return "enter"
+        if char in ("\x7f", "\x08"):
+            return "backspace"
         if char != "\x1b":
             return char
         sequence = ""
