@@ -1,6 +1,14 @@
 # Changelog
 
 ## [1.2.0]
+### Fixed
+- The app no longer closes when one screen hits an error. The problem is shown on that screen.
+- Closing the terminal or pressing `q` by accident no longer exits silently: exit needs `q` twice
+  (or `0` then Enter). Any other key cancels the exit request.
+- Errors and screen changes are logged to logs/toolkit.log to help find problems.
+
+### Added
+- Team name `CyberShadowPakistan` in the dashboard header. Links are full `https://t.me/...` links.
 ### Added
 - Touch buttons: tap a menu row to open it, tap a footer button to act. Turn on/off in Configuration (item 7).
 - Uppercase command `CSP-TERMUX-TOOLKIT` (also `csp-termux` and `cybershadowpk`).

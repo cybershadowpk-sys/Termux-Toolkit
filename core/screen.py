@@ -141,7 +141,7 @@ class Screen:
             return None
         data = os.read(self.fd, 1)
         if not data:
-            return "q"  # terminal closed
+            return "closed"  # the terminal went away
         char = data.decode("utf-8", "ignore")
         if char in ("\r", "\n"):
             return "enter"

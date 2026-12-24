@@ -19,6 +19,7 @@ Missing data is shown as "Not available" and never replaced with made-up numbers
 
 ## Community
 
+- Team: CyberShadowPakistan
 - Telegram channel: https://t.me/Cybershadowpk
 - Contact the developer: https://t.me/ShahidHackerBoy
 
@@ -65,7 +66,7 @@ screen comes back exactly as it was.
 | d | Deep storage scan (System Intelligence) |
 | s | Save a report (System Intelligence) |
 | Up / Down | Scroll long screens |
-| q | Exit the toolkit |
+| q (twice) or 0 then Enter | Exit the toolkit |
 | Ctrl+C | Exit the toolkit safely |
 
 ## Usage

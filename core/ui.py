@@ -6,7 +6,7 @@ can be verified in tests and adapt to any terminal width.
 import re
 import shutil
 
-from core.version import CHANNEL_URL, CONTACT_URL, VERSION
+from core.version import CHANNEL_URL, CONTACT_URL, TEAM_NAME, VERSION
 
 ESC_RE = re.compile(r"\x1b\[[0-9;]*m")
 BOLD = "\033[1m"
@@ -179,6 +179,7 @@ def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pul
     lines.append(_line(inner, ""))
     lines.append(_line(inner, _kv_styled("OPERATOR  : ", operator, (WHITE, BOLD))))
     lines.append(_line(inner, _kv_styled("PLATFORM  : ", platform_name)))
+    lines.append(_line(inner, _kv_styled("TEAM      : ", TEAM_NAME, (CYAN, BOLD))))
     dot = "\u25cf" if pulse else "\u25cb"
     session = _kv_styled("SESSION   : ", "ACTIVE")
     status = _kv_styled("STATUS    : ", f"{dot} READY", (GREEN,))

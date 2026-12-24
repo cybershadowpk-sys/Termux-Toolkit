@@ -107,7 +107,7 @@ class FullScreenTests(unittest.TestCase):
         self.assertTrue(s.log.startswith(ALT_ON), "app must start by entering the alternate screen")
         self.assertIn(HIDE, s.log)
         self.assertNotIn(b"Welcome to Termux", s.log)
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         self.assertGreater(s.log.rindex(ALT_OFF), s.log.index(ALT_ON))
         self.assertIn(SHOW, s.log[s.log.rindex(ALT_OFF) - 40:] + s.log[s.log.rindex(ALT_OFF):])
@@ -132,7 +132,7 @@ class FullScreenTests(unittest.TestCase):
         s.read_until(b"CONFIGURATION")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         self.assertEqual(s.after, s.before)
 
@@ -150,7 +150,7 @@ class FullScreenTests(unittest.TestCase):
         s.read_until(b"SYSTEM OPERATIONS")
         s.set_size(120, 40)
         s.read_until(b"\x1b[40;1H", timeout=8)  # footer moves to the new last row
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
 
     def test_configuration_saves_permanently(self):
@@ -162,7 +162,7 @@ class FullScreenTests(unittest.TestCase):
         s.read_until(b"Saved.")
         s.send(b"b")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         saved = json.loads((Path(self.cfg) / "settings.json").read_text(encoding="utf-8"))
         self.assertFalse(saved["color"])
@@ -179,9 +179,9 @@ class TouchTests(unittest.TestCase):
     def test_tap_on_system_monitor_row_opens_it(self):
         s = Session(self.tmp.name, cols=100, rows=30)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"\x1b[<0;10;18M")  # press at column 10, row 18 = the "02 LIVE SYSTEM MONITOR" row
+        s.send(b"\x1b[<0;10;19M")  # press at column 10, row 19 = the "02 LIVE SYSTEM MONITOR" row
         s.read_until(b"CPU LOAD")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         self.assertEqual(s.after, s.before)
 
@@ -193,7 +193,7 @@ class TouchTests(unittest.TestCase):
         # footer is the last row. " [r] Refresh " takes columns 1-13, so "[b] Back" spans 14-23.
         s.send(b"\x1b[<0;16;30M")
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
 
     def test_touch_off_never_enables_mouse_reporting(self):
@@ -201,14 +201,14 @@ class TouchTests(unittest.TestCase):
             json.dumps({"animations": False, "color_animations": False, "touch": False}), encoding="utf-8")
         s = Session(self.tmp.name)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         self.assertNotIn(b"\x1b[?1000h", s.log)
 
     def test_touch_on_enables_and_disables_mouse_reporting(self):
         s = Session(self.tmp.name)
         s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"q")
+        s.send(b"qq")
         self.assertEqual(s.finish(), 0)
         self.assertIn(b"\x1b[?1000h", s.log)
         self.assertIn(b"\x1b[?1000l", s.log)

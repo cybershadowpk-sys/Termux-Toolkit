@@ -125,6 +125,7 @@ class App:
         self.row_targets = {}   # body line index -> route, for tappable menu rows
         self.buttons = []       # (first_col, last_col, key) for tappable footer buttons
         self.input_buf = ""     # digits typed on the SELECT line, chosen with Enter
+        self.exit_armed = False  # first q / 0 asks for confirmation; the second one exits
 
     # ----- helpers -----
 
@@ -161,7 +162,18 @@ class App:
             lines.append(ui.paint("  " + self.status, ui.YELLOW))
         return lines
 
+    def request_exit(self):
+        """First request asks for confirmation; the second request exits."""
+        if self.exit_armed:
+            logging.info("exit confirmed by user")
+            self.quit = True
+        else:
+            self.exit_armed = True
+            self.status = "Press q again (or 0 then Enter) to exit"
+
     def go(self, route):
+        logging.info("screen: %s -> %s", self.route, route)
+        self.exit_armed = False
         self.route = route
         self.scroll = 0
         self.status = ""
@@ -278,7 +290,7 @@ class App:
             if text in ROUTE_KEYS.values() or text in ROUTE_KEYS:
                 self.go(ROUTE_KEYS.get(text, text))
             elif text == "0":
-                self.quit = True
+                self.request_exit()
             else:
                 self.status = f"No option {text}. Choose 1 to 4, or 0 to exit."
         elif self.route == "config":
@@ -291,6 +303,12 @@ class App:
 
     def handle(self, key):
         self.status = ""
+        if key not in ("q", "enter") and self.exit_armed:
+            self.exit_armed = False  # any other key cancels the exit request
+        if key == "closed":
+            logging.info("terminal closed; leaving")
+            self.quit = True
+            return
         if key == "enter":
             self.submit()
             return
@@ -303,7 +321,7 @@ class App:
             return
         self.input_buf = ""  # any other key cancels a half-typed number
         if key == "q":
-            self.quit = True
+            self.request_exit()
             return
         if key == "up":
             self.scroll -= 1
@@ -325,7 +343,7 @@ class App:
             if key in ROUTE_KEYS:
                 self.go(ROUTE_KEYS[key])
             elif key == "0":
-                self.quit = True
+                self.request_exit()
         elif self.route == "sysinfo":
             if key == "d":
                 self.deep_result = self.busy("Scanning Termux home", col.scan_home)
@@ -354,16 +372,29 @@ class App:
         if y == rows:
             for first, last, key in self.buttons:
                 if first <= x <= last:
-                    self.handle(key)
+                    if key == "0" and self.route == "dashboard":
+                        self.request_exit()
+                    else:
+                        self.handle(key)
                     return
             return
         target = self.row_targets.get(y - 1 + self.scroll) if self.route == "dashboard" else None
         if target == "exit":
-            self.quit = True
+            self.request_exit()
         elif target:
             self.go(target)
 
     # ----- main loop -----
+
+    def error_lines(self, exc):
+        return [
+            "",
+            ui.paint("  This screen hit a problem, but the toolkit is still running.", ui.YELLOW),
+            ui.paint(f"  Reason: {exc}", ui.WHITE),
+            ui.paint("  Details are in logs/toolkit.log", ui.GREY),
+            "",
+            ui.paint("  Press b to go back to the dashboard, or q twice to exit.", ui.GREY),
+        ]
 
     def draw(self, body):
         rows = self.scr.size()[1] - 1
@@ -379,10 +410,14 @@ class App:
             while not self.quit:
                 now = time.monotonic()
                 if self.route == "live" and now >= self.live_due:
-                    data = live.sample(self.live_state)
-                    self.live_text = capture(
-                        live.render_frame, self.live_state, data,
-                        self.cfg["refresh_seconds"], "LIVE MONITOR  \u00b7  b back  \u00b7  q exit")
+                    try:
+                        data = live.sample(self.live_state)
+                        self.live_text = capture(
+                            live.render_frame, self.live_state, data,
+                            self.cfg["refresh_seconds"], "LIVE MONITOR  \u00b7  b back  \u00b7  q exit")
+                    except Exception as exc:  # keep the app open; show the problem on the screen
+                        logging.exception("live monitor error")
+                        self.live_text = self.error_lines(exc)
                     self.live_due = now + self.cfg["refresh_seconds"]
                     self.dirty = True
                 if self.route == "dashboard" and anim.is_enabled() and now >= self.anim_due:
@@ -394,15 +429,25 @@ class App:
                     self.dirty = True
                 if self.dirty:
                     self.dirty = False
-                    self.draw(self.build_body())
+                    try:
+                        body = self.build_body()
+                    except Exception as exc:  # keep the app open; show the problem on the screen
+                        logging.exception("screen error on %s", self.route)
+                        body = self.error_lines(exc)
+                    self.draw(body)
                 key = scr.read_key(0.2)
-                if key is not None and key.startswith("mouse:"):
-                    _, x_text, y_text = key.split(":")
-                    self.handle_tap(int(x_text), int(y_text))
-                    self.dirty = True
-                elif key is not None and key != "ignore":
-                    self.handle(key)
-                    self.dirty = True
+                if key is None or key == "ignore":
+                    continue
+                try:
+                    if key.startswith("mouse:"):
+                        _, x_text, y_text = key.split(":")
+                        self.handle_tap(int(x_text), int(y_text))
+                    else:
+                        self.handle(key)
+                except Exception as exc:
+                    logging.exception("input error on %s", self.route)
+                    self.status = f"Error: {exc}"
+                self.dirty = True
         return 0
 
 
