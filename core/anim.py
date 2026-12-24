@@ -199,3 +199,6 @@ def exit_sequence():
     for label in ("Stopping background tasks", "Releasing sensors", "Saving preferences"):
         progress_line("  " + label, 0.25)
     typewriter("  Session closed. See you soon.", 0.02)
+
+
+scan_frame = _scan_frame

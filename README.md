@@ -50,6 +50,22 @@ Then start the toolkit from any folder:
 csp-termux
 ```
 
+## Screens and keys
+
+The toolkit opens full-screen (like a normal Linux full-screen app). When you exit, your Termux
+screen comes back exactly as it was.
+
+| Key | Action |
+|-----|--------|
+| 1 to 4 | Open System Intelligence, Live Monitor, Process Monitor, Configuration |
+| b | Back to the dashboard |
+| r | Refresh the current screen |
+| d | Deep storage scan (System Intelligence) |
+| s | Save a report (System Intelligence) |
+| Up / Down | Scroll long screens |
+| q | Exit the toolkit |
+| Ctrl+C | Exit the toolkit safely |
+
 ## Usage
 
 ```bash

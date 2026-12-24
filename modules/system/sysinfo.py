@@ -134,9 +134,9 @@ def print_report(data):
     render(data)
 
 
-def run_deep_scan():
+def render_deep_scan(result):
+    """Draw a deep-scan result (no scanning happens here)."""
     ui.section("DEEP STORAGE SCAN")
-    result = anim.run_with_scan("Scanning Termux home", col.scan_home)
     if not result:
         ui.error("Could not read the home folder.")
         return
@@ -150,6 +150,11 @@ def run_deep_scan():
             f"({result['files_scanned']} files checked, symlinks skipped)")
     if result["partial"]:
         ui.warn("Partial scan: stopped early (time or file limit reached).")
+
+
+def run_deep_scan():
+    result = anim.run_with_scan("Scanning Termux home", col.scan_home)
+    render_deep_scan(result)
 
 
 def save_report(data, logs_dir):

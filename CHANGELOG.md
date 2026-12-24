@@ -1,6 +1,13 @@
 # Changelog
 
 ## [1.2.0]
+### Changed
+- Full-screen application: runs in the terminal's alternate screen. The Termux welcome text and
+  previous output are hidden while the toolkit is open and restored when it closes.
+- Navigation between Dashboard, System Intelligence, Live Monitor, Process Monitor and Configuration
+  screens with single key presses (no Enter). Back with `b`, refresh with `r`, exit with `q`.
+- Handles terminal resize, Ctrl+C, SIGTERM/SIGHUP and unexpected errors, restoring the cursor and
+  terminal settings in every case.
 ### Added
 - One-command installer (`install.sh`) for Termux, with dependency checks and safe re-install.
 - Guarded uninstaller (`uninstall.sh`) with `--yes` and `--purge`.
