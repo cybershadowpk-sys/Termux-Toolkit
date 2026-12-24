@@ -6,7 +6,7 @@ can be verified in tests and adapt to any terminal width.
 import re
 import shutil
 
-from core.version import VERSION
+from core.version import CHANNEL_URL, CONTACT_URL, VERSION
 
 ESC_RE = re.compile(r"\x1b\[[0-9;]*m")
 BOLD = "\033[1m"
@@ -184,6 +184,8 @@ def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pul
     status = _kv_styled("STATUS    : ", f"{dot} READY", (GREEN,))
     gap = cw - visible_len(session) - visible_len(status)
     lines.append(_line(inner, session + " " * gap + status if gap >= 2 else session))
+    lines.append(_line(inner, _kv_styled("CHANNEL   : ", fit(CHANNEL_URL, cw - 12), (CYAN, BOLD))))
+    lines.append(_line(inner, _kv_styled("CONTACT   : ", fit(CONTACT_URL, cw - 12), (CYAN, BOLD))))
     lines.append(_edge(inner, "\u2560", "\u2563"))
     lines.append(_line(inner, paint("SYSTEM OPERATIONS", BOLD, WHITE), "center"))
     lines.append(_edge(inner, "\u2560", "\u2563"))

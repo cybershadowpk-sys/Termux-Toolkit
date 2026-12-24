@@ -34,20 +34,43 @@ if [ -z "${CSP_TERMUX_ALLOW_NON_TERMUX:-}" ]; then
   fi
 fi
 
-# 2. Dependencies: git and python
+# 2. System update: pkg update, pkg upgrade (skip with CSP_TERMUX_SKIP_UPGRADE=1)
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-y -o Dpkg::Options::=--force-confnew)
+if command -v pkg >/dev/null 2>&1; then
+  if [ -z "${CSP_TERMUX_SKIP_UPGRADE:-}" ]; then
+    say "Updating package lists:  pkg update"
+    pkg update "${APT_OPTS[@]}" || warn "pkg update reported problems. Continuing."
+    say "Upgrading installed packages:  pkg upgrade"
+    pkg upgrade "${APT_OPTS[@]}" || warn "pkg upgrade reported problems. Continuing."
+  else
+    warn "Skipping system upgrade (CSP_TERMUX_SKIP_UPGRADE is set)."
+  fi
+fi
+
+# 3. Required packages: git and python (curl and unzip are used by some tools)
 missing=()
 command -v git >/dev/null 2>&1 || missing+=(git)
 command -v python3 >/dev/null 2>&1 || missing+=(python)
+command -v curl >/dev/null 2>&1 || missing+=(curl)
+command -v unzip >/dev/null 2>&1 || missing+=(unzip)
 if [ ${#missing[@]} -gt 0 ]; then
   command -v pkg >/dev/null 2>&1 || die "Missing: ${missing[*]}. Install them with: pkg install -y ${missing[*]}"
-  say "Installing missing packages: ${missing[*]}"
-  pkg install -y "${missing[@]}" || die "Package install failed. Check your internet, then run: pkg update"
+  say "Installing packages:  pkg install ${missing[*]}"
+  pkg install "${APT_OPTS[@]}" "${missing[@]}" || die "Package install failed. Check your internet, then run: pkg update"
 fi
+
+# 4. Optional packages: battery data needs termux-api (never stops the install)
+if command -v pkg >/dev/null 2>&1 && ! command -v termux-battery-status >/dev/null 2>&1; then
+  say "Installing optional package:  pkg install termux-api"
+  pkg install "${APT_OPTS[@]}" termux-api >/dev/null 2>&1 || warn "termux-api not installed. Battery info will show Not available."
+fi
+
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' \
   || die "Python 3.8 or newer is required."
 ok "Dependencies ready: $(python3 --version 2>&1), git $(git --version | awk '{print $3}')"
 
-# 3. Download, or update an existing install (never a second copy)
+# 5. Download, or update an existing install (never a second copy)
 if [ -d "$INSTALL_DIR/.git" ]; then
   say "Existing install found. Updating to the latest version..."
   git -C "$INSTALL_DIR" pull --ff-only \
@@ -64,13 +87,13 @@ else
 fi
 [ -f "$INSTALL_DIR/main.py" ] || die "Download is incomplete: main.py is missing in $INSTALL_DIR"
 
-# 4. Python requirements (only if the file lists any)
+# 6. Python requirements (only if the file lists any)
 if grep -qvE '^[[:space:]]*(#|$)' "$INSTALL_DIR/requirements.txt" 2>/dev/null; then
   say "Installing Python requirements..."
   python3 -m pip install --quiet -r "$INSTALL_DIR/requirements.txt" || die "pip install failed."
 fi
 
-# 5. Permissions, folders and the global command
+# 7. Permissions, folders and the global command
 chmod +x "$INSTALL_DIR/launcher.sh" "$INSTALL_DIR/main.py" "$INSTALL_DIR/install.sh" \
          "$INSTALL_DIR/uninstall.sh" "$INSTALL_DIR/update.sh"
 mkdir -p "$INSTALL_DIR/logs"
@@ -80,7 +103,7 @@ ok "Global command ready: $COMMAND"
 ln -sfn "$INSTALL_DIR/launcher.sh" "$BIN_DIR/cybershadowpk"  # alias for users of the old name
 ok "Alias ready: cybershadowpk"
 
-# 6. Verify the installed command runs
+# 8. Verify the installed command runs
 if ! "$BIN_DIR/$COMMAND" --version >/dev/null 2>&1; then
   die "Installed, but the test run failed. Try: python3 $INSTALL_DIR/main.py --version"
 fi
@@ -88,5 +111,7 @@ ok "$("$BIN_DIR/$COMMAND" --version)"
 
 echo
 ok "Installation complete. Start the toolkit with:  $COMMAND"
+say "Telegram channel:  https://t.me/Cybershadowpk"
+say "Contact:           https://t.me/ShahidHackerBoy"
 say "Update later with:  $COMMAND --update"
 say "Remove with:        bash $INSTALL_DIR/uninstall.sh"

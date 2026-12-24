@@ -17,6 +17,11 @@ and uses only the Python standard library.
 
 Missing data is shown as "Not available" and never replaced with made-up numbers.
 
+## Community
+
+- Telegram channel: https://t.me/Cybershadowpk
+- Contact the developer: https://t.me/ShahidHackerBoy
+
 ## Install (one command)
 
 Run this in Termux:
@@ -25,8 +30,18 @@ Run this in Termux:
 curl -fsSL https://raw.githubusercontent.com/cybershadowpk-sys/Termux-Toolkit/main/install.sh | bash
 ```
 
-The installer checks that you are on Termux, installs `git` and `python` if missing,
-downloads the toolkit to `~/CSP-TERMUX-TOOLKIT`, and creates the global `csp-termux` command.
+The installer runs these steps for you:
+
+```bash
+pkg update -y                 # refresh package lists
+pkg upgrade -y                # upgrade installed packages
+pkg install -y git python curl unzip   # only the ones missing
+pkg install -y termux-api     # optional, for battery data
+git clone https://github.com/cybershadowpk-sys/Termux-Toolkit.git ~/CSP-TERMUX-TOOLKIT
+```
+
+It then creates the global `csp-termux` command (and a `cybershadowpk` alias for older installs).
+To skip the upgrade step, run: `CSP_TERMUX_SKIP_UPGRADE=1 bash install.sh`
 Running it again updates the existing install instead of creating a second copy.
 
 Then start the toolkit from any folder:
@@ -76,6 +91,16 @@ bash ~/CSP-TERMUX-TOOLKIT/uninstall.sh --purge  # also delete saved settings
 - Optional: the **Termux:API** app plus `pkg install termux-api` for battery data
 
 Supported: Android ARM64 (`aarch64`) and other Termux architectures. Python 3.8 or newer.
+
+## Manual install (if you prefer step by step)
+
+```bash
+pkg update -y && pkg upgrade -y
+pkg install -y git python curl unzip
+git clone https://github.com/cybershadowpk-sys/Termux-Toolkit.git ~/CSP-TERMUX-TOOLKIT
+bash ~/CSP-TERMUX-TOOLKIT/install.sh
+csp-termux
+```
 
 ## Troubleshooting
 
