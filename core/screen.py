@@ -21,8 +21,6 @@ ALT_ON = "\x1b[?1049h"
 ALT_OFF = "\x1b[?1049l"
 CURSOR_HIDE = "\x1b[?25l"
 CURSOR_SHOW = "\x1b[?25h"
-MOUSE_ON = "\x1b[?1000h\x1b[?1006h"   # touch/mouse press reports (SGR format)
-MOUSE_OFF = "\x1b[?1006l\x1b[?1000l"
 RESET = "\x1b[0m"
 GREY = "\x1b[38;5;245m"
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -58,11 +56,10 @@ def _exit_on_signal(signum, frame):
 
 
 class Screen:
-    def __init__(self, mouse=True):
+    def __init__(self):
         self.fd = None
         self.saved = None
         self.active = False
-        self.mouse = mouse
         self.previous_handlers = {}
 
     def __enter__(self):
@@ -75,16 +72,8 @@ class Screen:
             self.previous_handlers[sig] = signal.signal(sig, _exit_on_signal)
         atexit.register(self.restore)
         self.active = True
-        self._write(ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H" + RESET + (MOUSE_ON if self.mouse else ""))
+        self._write(ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H" + RESET)
         return self
-
-    def set_mouse(self, enabled):
-        """Turn touch/mouse reporting on or off while the screen is open."""
-        if enabled == self.mouse:
-            return
-        self.mouse = enabled
-        if self.active:
-            self._write(MOUSE_ON if enabled else MOUSE_OFF)
 
     def __exit__(self, exc_type, exc, traceback):
         self.restore()
@@ -101,7 +90,7 @@ class Screen:
             except (OSError, ValueError):
                 pass
         try:
-            self._write(MOUSE_OFF + RESET + CURSOR_SHOW + ALT_OFF)
+            self._write(RESET + CURSOR_SHOW + ALT_OFF)
         except (OSError, ValueError):
             pass
         if self.saved is not None:
@@ -158,12 +147,4 @@ class Screen:
             sequence += part
             if part.isalpha() or part == "~":
                 break
-        if sequence.startswith("[<"):  # SGR mouse report: [<button;x;yM  (press) or ...m (release)
-            fields = sequence[2:-1].split(";")
-            if sequence.endswith("M") and len(fields) == 3 and fields[0] == "0":
-                try:
-                    return f"mouse:{int(fields[1])}:{int(fields[2])}"
-                except ValueError:
-                    pass
-            return "ignore"
         return KEY_SEQUENCES.get(sequence, "esc")

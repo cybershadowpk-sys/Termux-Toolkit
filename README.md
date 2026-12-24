@@ -58,9 +58,7 @@ screen comes back exactly as it was.
 
 | Key | Action |
 |-----|--------|
-| 1 to 4 | Open System Intelligence, Live Monitor, Process Monitor, Configuration |
-| Tap a menu row | Open it (touch buttons, on by default) |
-| Tap a footer button | Same as its key |
+| Type 1 to 4, then Enter | Open System Intelligence, Live Monitor, Process Monitor, Configuration |
 | b | Back to the dashboard |
 | r | Refresh the current screen |
 | d | Deep storage scan (System Intelligence) |

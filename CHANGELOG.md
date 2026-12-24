@@ -1,6 +1,11 @@
 # Changelog
 
 ## [1.2.0]
+### Changed
+- Command prompt now reads `╔══[ SHB@CYBERSHADOWPK ]══[ SYSTEM ACTIVE ]` and `╚══► EXECUTE_OPERATION :`.
+  Type the number and press Enter.
+- Footer shows keyboard hints only. Touch buttons have been removed (no tap handling, no mouse mode).
+
 ### Fixed
 - The app no longer closes when one screen hits an error. The problem is shown on that screen.
 - Closing the terminal or pressing `q` by accident no longer exits silently: exit needs `q` twice

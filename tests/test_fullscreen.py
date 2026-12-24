@@ -168,52 +168,6 @@ class FullScreenTests(unittest.TestCase):
         self.assertFalse(saved["color"])
 
 
-class TouchTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        _quiet_config(self.tmp.name)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def test_tap_on_system_monitor_row_opens_it(self):
-        s = Session(self.tmp.name, cols=100, rows=30)
-        s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"\x1b[<0;10;19M")  # press at column 10, row 19 = the "02 LIVE SYSTEM MONITOR" row
-        s.read_until(b"CPU LOAD")
-        s.send(b"qq")
-        self.assertEqual(s.finish(), 0)
-        self.assertEqual(s.after, s.before)
-
-    def test_footer_button_tap_goes_back(self):
-        s = Session(self.tmp.name, cols=100, rows=30)
-        s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"2\r")
-        s.read_until(b"CPU LOAD")
-        # footer is the last row. " [r] Refresh " takes columns 1-13, so "[b] Back" spans 14-23.
-        s.send(b"\x1b[<0;16;30M")
-        s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"qq")
-        self.assertEqual(s.finish(), 0)
-
-    def test_touch_off_never_enables_mouse_reporting(self):
-        Path(self.tmp.name, "settings.json").write_text(
-            json.dumps({"animations": False, "color_animations": False, "touch": False}), encoding="utf-8")
-        s = Session(self.tmp.name)
-        s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"qq")
-        self.assertEqual(s.finish(), 0)
-        self.assertNotIn(b"\x1b[?1000h", s.log)
-
-    def test_touch_on_enables_and_disables_mouse_reporting(self):
-        s = Session(self.tmp.name)
-        s.read_until(b"SYSTEM OPERATIONS")
-        s.send(b"qq")
-        self.assertEqual(s.finish(), 0)
-        self.assertIn(b"\x1b[?1000h", s.log)
-        self.assertIn(b"\x1b[?1000l", s.log)
-
-
 class NoTerminalTests(unittest.TestCase):
     def test_refuses_to_run_without_a_terminal(self):
         with tempfile.TemporaryDirectory() as tmp:
