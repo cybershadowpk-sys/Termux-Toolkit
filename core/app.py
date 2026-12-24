@@ -149,6 +149,18 @@ class App:
             raise result["error"]
         return result.get("value")
 
+    def prompt_lines(self):
+        """The old-style prompt under the menu: type a number, then press Enter."""
+        lines = [
+            "",
+            ui.paint("  \u250c\u2500\u2500[operator@CSP-TERMUX-TOOLKIT]\u2500[~]", ui.BLUE),
+            ui.paint("  \u2514\u2500# ", ui.BLUE) + ui.paint("SELECT_OPERATION ", ui.BOLD, ui.SKY)
+            + ui.paint(self.input_buf + "_", ui.BOLD, ui.WHITE),
+        ]
+        if self.status:
+            lines.append(ui.paint("  " + self.status, ui.YELLOW))
+        return lines
+
     def go(self, route):
         self.route = route
         self.scroll = 0
@@ -185,7 +197,7 @@ class App:
                 shimmer=self.frame if self.cfg["color_animations"] else 0,
                 pulse=self.frame % 2 == 0,
             )
-            lines = lines[:-2]  # drop the shell prompt lines; the footer shows the buttons
+            lines = lines[:-2]  # the prompt is drawn by prompt_lines() below the menu
             self.row_targets = {}
             for index, line in enumerate(lines):
                 plain = ui.ESC_RE.sub("", line)
@@ -194,7 +206,7 @@ class App:
                         target = ROUTE_KEYS.get(key[1], "dashboard") if key != "00" else "exit"
                         self.row_targets[index] = target
                         self.row_targets[index + 1] = target  # the description line too
-            return lines
+            return lines + self.prompt_lines()
         if self.route == "sysinfo":
             if self.sys_data is None:
                 self.sys_data = self.busy("Scanning system", col.collect_all)
@@ -209,7 +221,7 @@ class App:
                 self.proc_snapshot, self.proc_total = self.busy("Reading processes", _process_snapshot)
             return capture(processes.render, self.proc_snapshot, self.proc_total)
         if self.route == "config":
-            return capture(self.render_config)
+            return capture(self.render_config) + self.prompt_lines()
         return []
 
     def render_config(self):
@@ -327,13 +339,13 @@ class App:
         self.buttons = []
         text = ""
         if self.route in ("dashboard", "config"):
-            text += f" SELECT \u203a {self.input_buf}_   "  # number line: type, then Enter
-        if self.status:
-            text += f" \u25cf {self.status}   "  # status before the buttons, so it is never cut off
+            text = " Type a number, then Enter   "
         for key, label in BUTTONS.get(self.route, []):
             segment = f" [{key}] {label} "
             self.buttons.append((len(text) + 1, len(text) + len(segment), key))
             text += segment
+        if self.status and self.route not in ("dashboard", "config"):
+            text += "   |   " + self.status
         return text
 
     def handle_tap(self, x, y):
