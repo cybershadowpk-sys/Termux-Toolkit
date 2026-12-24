@@ -39,12 +39,13 @@ EXIT_ITEM = ("00", "EXIT TOOLKIT", "")
 ROUTE_KEYS = {"1": "sysinfo", "2": "live", "3": "processes", "4": "config"}
 REFRESH_PRESETS = (0.5, 1.0, 2.0, 5.0, 10.0)
 SPEEDS = ("slow", "normal", "fast")
-HINTS = {
-    "dashboard": "1-4 open   0 / q exit",
-    "sysinfo": "r refresh   d deep scan   s save report   b back   q exit",
-    "live": "r refresh   b back   q exit",
-    "processes": "r refresh   up/down scroll   b back   q exit",
-    "config": "1-6 change   r reload   b back   q exit",
+BUTTONS = {
+    "dashboard": [("1", "System"), ("2", "Live"), ("3", "Process"), ("4", "Config"), ("0", "Exit")],
+    "sysinfo": [("r", "Refresh"), ("d", "Deep scan"), ("s", "Save"), ("b", "Back"), ("q", "Exit")],
+    "live": [("r", "Refresh"), ("b", "Back"), ("q", "Exit")],
+    "processes": [("r", "Refresh"), ("b", "Back"), ("q", "Exit")],
+    "config": [("1", "Anim"), ("2", "ColAnim"), ("3", "Color"), ("4", "Theme"), ("5", "Speed"),
+               ("6", "Refresh"), ("7", "Touch"), ("b", "Back"), ("q", "Exit")],
 }
 CLEAR_RE = re.compile(r"\x1b\[2J\x1b\[H")
 
@@ -121,6 +122,8 @@ class App:
         self.live_text = []
         self.live_due = 0.0
         self.anim_due = 0.0
+        self.row_targets = {}   # body line index -> route, for tappable menu rows
+        self.buttons = []       # (first_col, last_col, key) for tappable footer buttons
 
     # ----- helpers -----
 
@@ -177,11 +180,20 @@ class App:
             self.frame += 1
             columns, _ = self.scr.size()
             lines = ui.main_screen(
-                max(36, min(columns, 76)), DEVELOPER, detect_platform(), MENU_ITEMS, EXIT_ITEM,
+                max(36, min(columns - 1, 76)), DEVELOPER, detect_platform(), MENU_ITEMS, EXIT_ITEM,
                 shimmer=self.frame if self.cfg["color_animations"] else 0,
                 pulse=self.frame % 2 == 0,
             )
-            return lines[:-2]  # drop the shell prompt lines; the footer shows the keys
+            lines = lines[:-2]  # drop the shell prompt lines; the footer shows the buttons
+            self.row_targets = {}
+            for index, line in enumerate(lines):
+                plain = ui.ESC_RE.sub("", line)
+                for key, _label, _desc in MENU_ITEMS + [EXIT_ITEM]:
+                    if f"{key}  \u25c8" in plain:
+                        target = ROUTE_KEYS.get(key[1], "dashboard") if key != "00" else "exit"
+                        self.row_targets[index] = target
+                        self.row_targets[index + 1] = target  # the description line too
+            return lines
         if self.route == "sysinfo":
             if self.sys_data is None:
                 self.sys_data = self.busy("Scanning system", col.collect_all)
@@ -210,6 +222,7 @@ class App:
         ui.kv("4  Theme", f"{ui.THEMES[cfg['theme']]['label']}  {ui.theme_preview(cfg['theme'])}")
         ui.kv("5  Animation speed", cfg["anim_speed"])
         ui.kv("6  Refresh interval", f"{cfg['refresh_seconds']:g} s")
+        ui.kv("7  Touch buttons", on(cfg["touch"]))
         print()
         ui.section("STORAGE")
         ui.kv("Settings file", str(settings.settings_path(CONFIG_DIR)))
@@ -229,6 +242,10 @@ class App:
             cfg["theme"] = names[(names.index(cfg["theme"]) + 1) % len(names)]
         elif key == "5":
             cfg["anim_speed"] = SPEEDS[(SPEEDS.index(cfg["anim_speed"]) + 1) % len(SPEEDS)]
+        elif key == "7":
+            cfg["touch"] = not cfg["touch"]
+            if self.scr is not None:
+                self.scr.set_mouse(cfg["touch"])
         elif key == "6":
             presets = REFRESH_PRESETS
             current = cfg["refresh_seconds"]
@@ -271,14 +288,33 @@ class App:
             elif key == "s" and self.sys_data is not None:
                 path = sysinfo.save_report(self.sys_data, ROOT / "logs")
                 self.status = f"Saved: {path.name}"
-        elif self.route == "config" and key in "123456" and len(key) == 1:
+        elif self.route == "config" and key in "1234567" and len(key) == 1:
             self.change_setting(key)
 
     def footer(self):
-        text = HINTS.get(self.route, "")
-        if self.status:
-            text += "   |   " + self.status
+        """Footer text. Also records where each button sits so taps can be matched."""
+        self.buttons = []
+        text = f" \u25cf {self.status}   " if self.status else ""  # status first, so it is never cut off
+        for key, label in BUTTONS.get(self.route, []):
+            segment = f" [{key}] {label} "
+            self.buttons.append((len(text) + 1, len(text) + len(segment), key))
+            text += segment
         return text
+
+    def handle_tap(self, x, y):
+        """Handle a tap at screen column x, row y (1-based)."""
+        rows = self.scr.size()[1]
+        if y == rows:
+            for first, last, key in self.buttons:
+                if first <= x <= last:
+                    self.handle(key)
+                    return
+            return
+        target = self.row_targets.get(y - 1 + self.scroll) if self.route == "dashboard" else None
+        if target == "exit":
+            self.quit = True
+        elif target:
+            self.go(target)
 
     # ----- main loop -----
 
@@ -288,7 +324,7 @@ class App:
         self.scr.draw(body[self.scroll:], self.footer())
 
     def run(self):
-        with Screen() as scr:
+        with Screen(mouse=self.cfg["touch"]) as scr:
             self.scr = scr
             if anim.is_enabled():
                 anim.splash(boot_checks())
@@ -313,7 +349,11 @@ class App:
                     self.dirty = False
                     self.draw(self.build_body())
                 key = scr.read_key(0.2)
-                if key is not None:
+                if key is not None and key.startswith("mouse:"):
+                    _, x_text, y_text = key.split(":")
+                    self.handle_tap(int(x_text), int(y_text))
+                    self.dirty = True
+                elif key is not None and key != "ignore":
                     self.handle(key)
                     self.dirty = True
         return 0

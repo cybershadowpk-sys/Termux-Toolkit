@@ -9,6 +9,7 @@ INSTALL_DIR="${CSP_TERMUX_HOME:-$HOME/CSP-TERMUX-TOOLKIT}"
 PREFIX_DIR="${PREFIX:-/data/data/com.termux/files/usr}"
 LINK="$PREFIX_DIR/bin/csp-termux"
 ALIAS="$PREFIX_DIR/bin/cybershadowpk"
+UPPER="$PREFIX_DIR/bin/CSP-TERMUX-TOOLKIT"
 CONFIG_DIR="${CSP_TERMUX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/csp-termux}"
 ASSUME_YES=0
 PURGE=0
@@ -39,6 +40,7 @@ is_toolkit_dir() {
 
 echo "CSP TERMUX TOOLKIT uninstaller"
 
+if [ -L "$UPPER" ] && [ "$(readlink "$UPPER")" = "$(readlink "$LINK" 2>/dev/null)" ]; then rm -f "$UPPER"; fi
 if [ -L "$ALIAS" ] && [ "$(readlink "$ALIAS")" = "$(readlink "$LINK" 2>/dev/null)" ]; then rm -f "$ALIAS"; fi
 if [ -L "$LINK" ]; then
   if confirm "Remove the 'csp-termux' command?"; then

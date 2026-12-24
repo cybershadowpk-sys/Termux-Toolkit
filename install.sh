@@ -101,7 +101,8 @@ mkdir -p "$INSTALL_DIR/logs"
 ln -sfn "$INSTALL_DIR/launcher.sh" "$BIN_DIR/$COMMAND"
 ok "Global command ready: $COMMAND"
 ln -sfn "$INSTALL_DIR/launcher.sh" "$BIN_DIR/cybershadowpk"  # alias for users of the old name
-ok "Alias ready: cybershadowpk"
+ln -sfn "$INSTALL_DIR/launcher.sh" "$BIN_DIR/CSP-TERMUX-TOOLKIT"  # uppercase name
+ok "Commands ready: CSP-TERMUX-TOOLKIT, csp-termux, cybershadowpk"
 
 # 8. Verify the installed command runs
 if ! "$BIN_DIR/$COMMAND" --version >/dev/null 2>&1; then

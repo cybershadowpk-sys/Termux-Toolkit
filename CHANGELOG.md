@@ -1,6 +1,13 @@
 # Changelog
 
 ## [1.2.0]
+### Added
+- Touch buttons: tap a menu row to open it, tap a footer button to act. Turn on/off in Configuration (item 7).
+- Uppercase command `CSP-TERMUX-TOOLKIT` (also `csp-termux` and `cybershadowpk`).
+
+### Fixed
+- Right-hand borders were cut on some screens: text now stops one column before the edge.
+- Footer status message was cut off on the configuration screen.
 ### Changed
 - Full-screen application: runs in the terminal's alternate screen. The Termux welcome text and
   previous output are hidden while the toolkit is open and restored when it closes.

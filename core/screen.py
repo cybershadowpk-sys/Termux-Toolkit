@@ -21,6 +21,8 @@ ALT_ON = "\x1b[?1049h"
 ALT_OFF = "\x1b[?1049l"
 CURSOR_HIDE = "\x1b[?25l"
 CURSOR_SHOW = "\x1b[?25h"
+MOUSE_ON = "\x1b[?1000h\x1b[?1006h"   # touch/mouse press reports (SGR format)
+MOUSE_OFF = "\x1b[?1006l\x1b[?1000l"
 RESET = "\x1b[0m"
 GREY = "\x1b[38;5;245m"
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -56,10 +58,11 @@ def _exit_on_signal(signum, frame):
 
 
 class Screen:
-    def __init__(self):
+    def __init__(self, mouse=True):
         self.fd = None
         self.saved = None
         self.active = False
+        self.mouse = mouse
         self.previous_handlers = {}
 
     def __enter__(self):
@@ -72,8 +75,16 @@ class Screen:
             self.previous_handlers[sig] = signal.signal(sig, _exit_on_signal)
         atexit.register(self.restore)
         self.active = True
-        self._write(ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H" + RESET)
+        self._write(ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H" + RESET + (MOUSE_ON if self.mouse else ""))
         return self
+
+    def set_mouse(self, enabled):
+        """Turn touch/mouse reporting on or off while the screen is open."""
+        if enabled == self.mouse:
+            return
+        self.mouse = enabled
+        if self.active:
+            self._write(MOUSE_ON if enabled else MOUSE_OFF)
 
     def __exit__(self, exc_type, exc, traceback):
         self.restore()
@@ -90,7 +101,7 @@ class Screen:
             except (OSError, ValueError):
                 pass
         try:
-            self._write(RESET + CURSOR_SHOW + ALT_OFF)
+            self._write(MOUSE_OFF + RESET + CURSOR_SHOW + ALT_OFF)
         except (OSError, ValueError):
             pass
         if self.saved is not None:
@@ -109,13 +120,18 @@ class Screen:
         return max(20, columns), max(8, rows)
 
     def draw(self, lines, footer):
-        """Redraw the whole screen in one write. The last row is the footer."""
+        """Redraw the whole screen in one write. The last row is the footer.
+
+        Text stops one column before the right edge, so terminals never
+        wrap or cut the right-hand borders.
+        """
         columns, rows = self.size()
+        width = columns - 1
         parts = []
         for row in range(rows - 1):
             text = lines[row] if row < len(lines) else ""
-            parts.append(f"\x1b[{row + 1};1H{clip(text, columns)}{RESET}\x1b[K")
-        parts.append(f"\x1b[{rows};1H{GREY}{clip(footer, columns)}{RESET}\x1b[K")
+            parts.append(f"\x1b[{row + 1};1H{clip(text, width)}{RESET}\x1b[K")
+        parts.append(f"\x1b[{rows};1H{GREY}{clip(footer, width)}{RESET}\x1b[K")
         self._write(CURSOR_HIDE + "\x1b[H" + "".join(parts))
 
     def read_key(self, timeout):
@@ -130,7 +146,7 @@ class Screen:
         if char != "\x1b":
             return char
         sequence = ""
-        while len(sequence) < 4:
+        while len(sequence) < 24:
             ready, _, _ = select.select([self.fd], [], [], 0.03)
             if not ready:
                 break
@@ -138,4 +154,12 @@ class Screen:
             sequence += part
             if part.isalpha() or part == "~":
                 break
+        if sequence.startswith("[<"):  # SGR mouse report: [<button;x;yM  (press) or ...m (release)
+            fields = sequence[2:-1].split(";")
+            if sequence.endswith("M") and len(fields) == 3 and fields[0] == "0":
+                try:
+                    return f"mouse:{int(fields[1])}:{int(fields[2])}"
+                except ValueError:
+                    pass
+            return "ignore"
         return KEY_SEQUENCES.get(sequence, "esc")

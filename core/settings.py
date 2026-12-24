@@ -15,6 +15,7 @@ DEFAULTS = {
     "theme": "neon",
     "anim_speed": "normal",
     "refresh_seconds": 1.0,
+    "touch": True,
 }
 VALID_THEMES = ("neon", "cyber", "amber", "mono")
 VALID_SPEEDS = ("slow", "normal", "fast")
@@ -51,7 +52,7 @@ def migrate_legacy(root, base):
 
 def _sanitize(raw):
     data = dict(DEFAULTS)
-    for key in ("animations", "color_animations", "color"):
+    for key in ("animations", "color_animations", "color", "touch"):
         if isinstance(raw.get(key), bool):
             data[key] = raw[key]
     if raw.get("theme") in VALID_THEMES:
