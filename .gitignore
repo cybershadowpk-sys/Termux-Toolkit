@@ -1,0 +1,9 @@
+# Runtime data (never commit)
+logs/*
+!logs/.gitkeep
+config/settings.json
+*.backup-*
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,24 @@
+# Changelog
+
+## [1.2.0]
+### Added
+- One-command installer (`install.sh`) for Termux, with dependency checks and safe re-install.
+- Guarded uninstaller (`uninstall.sh`) with `--yes` and `--purge`.
+- Update system: `csp-termux --update` and `--check-update`, with rollback on failure.
+- Redesigned dashboard: brand header, numbered operations, boot and scan animations, themes,
+  exit sequence, configuration screen.
+- Health score with fix advice, deep storage scan, thermal, network and software inventory.
+
+### Changed
+- Settings moved outside the project folder (`~/.config/csp-termux/`). Old settings are migrated once.
+
+### Fixed
+- Crash on Android Python where `os.getloadavg()` is missing.
+- Uninstaller now refuses to delete a folder that does not look like the toolkit.
+- Installer works when run as `curl ... | bash`.
+
+## [1.1.0]
+- Health score, deep storage scan, thermal and network info.
+
+## [1.0.0]
+- Initial release.
