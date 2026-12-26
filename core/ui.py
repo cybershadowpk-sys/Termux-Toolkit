@@ -6,7 +6,7 @@ can be verified in tests and adapt to any terminal width.
 import re
 import shutil
 
-from core.version import CHANNEL_URL, CONTACT_URL, TEAM_NAME, VERSION
+from core.version import CHANNEL_URL, CONTACT_URL, TEAM_NAME, VERSION_SHORT
 
 ESC_RE = re.compile(r"\x1b\[[0-9;]*m")
 BOLD = "\033[1m"
@@ -157,7 +157,7 @@ def _title_styled(inner, shimmer=0, glitch=False):
     """Gradient title. With glitch=True one letter flickers into a random symbol."""
     cw = inner - 4
     left = "\u25c8 CSP TERMUX TOOLKIT"
-    right = f"VERSION {VERSION}"
+    right = f"VERSION {VERSION_SHORT}"
     gap = cw - len(left) - len(right)
     if glitch and _enabled and len(left) > 3:
         import random

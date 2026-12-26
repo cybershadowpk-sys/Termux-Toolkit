@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.0]
+### Added
+- Termux Full Info (`6`): all installed packages, common tools (installed or missing, with versions),
+  your Termux activity (shell history, recent files, git projects, Python packages), environment.
+- Remove a tool (`6` then `3`), with confirmation. Core tools (python, git, curl) are protected.
+- Command prompt sits right under the content, and moves to the bottom only on full screens.
+
+### Changed
+- Version is 1.0 (shown as VERSION 1.0).
+
 ## [1.2.0]
 ### Added
 - Termux Full Info (`6`): every installed package with version, the common tools (installed or missing,

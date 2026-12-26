@@ -52,7 +52,7 @@ HINTS = {
     "processes": "1 refresh   up/down scroll   0 back   00 EXIT",
     "config": "1-7 change   8 reload   0 back   00 EXIT",
     "cleaner": "1 scan   2 clean package cache   0 back   00 EXIT",
-    "termuxinfo": "1 refresh   2 install missing tools   0 back   00 EXIT",
+    "termuxinfo": "1 refresh   2 install missing   3 remove a tool   0 back   00 EXIT",
 }
 CLEAR_RE = re.compile(r"\x1b\[2J\x1b\[H")
 PROMPT_ROUTES = ("dashboard", "sysinfo", "processes", "config", "termuxinfo", "cleaner")
@@ -137,6 +137,9 @@ class App:
         self.tinfo = None
         self.tinfo_msg = ""
         self.tinfo_pending = False
+        self.tinfo_action = None   # None, "install", "remove"
+        self.tinfo_mode = None     # None or "remove" (the list of removable tools is showing)
+        self.tinfo_target = None   # the tool chosen for removal
 
     # ----- helpers -----
 
@@ -188,6 +191,7 @@ class App:
             self.tinfo = None
             self.tinfo_msg = ""
             self.tinfo_pending = False
+            self.tinfo_action = self.tinfo_mode = self.tinfo_target = None
         if route == "cleaner":
             self.clean_rows = None
             self.clean_msg = ""
@@ -250,7 +254,10 @@ class App:
         if self.route == "termuxinfo":
             if self.tinfo is None:
                 self.tinfo = self.busy("Reading Termux packages and tools", termuxinfo.scan)
-            return capture(termuxinfo.render, self.tinfo, self.tinfo_msg) 
+            removable = termuxinfo.removable_tools(self.tinfo["tools"]) if self.tinfo_mode == "remove" else None
+            if self.tinfo_msg:
+                self.status = self.tinfo_msg  # shown on the pinned prompt line, always visible
+            return capture(termuxinfo.render, self.tinfo, "", removable)
         if self.route == "cleaner":
             if self.clean_rows is None:
                 self.clean_rows = self.busy("Measuring caches", cleaner.scan)
@@ -308,6 +315,10 @@ class App:
             self.quit = True
             return
         text = str(int(raw)) if raw.isdigit() else raw
+        if text == "0" and self.route == "termuxinfo" and self.tinfo_mode:
+            self.tinfo_mode = self.tinfo_action = self.tinfo_target = None
+            self.tinfo_msg = "[ INFO ] Cancelled."
+            return
         if text == "0":
             if self.route == "dashboard":
                 self.status = "[ INFO ] Already on the dashboard. Type 00 + Enter to exit."
@@ -336,24 +347,48 @@ class App:
             else:
                 self.invalid(raw, "1")
         elif self.route == "termuxinfo":
-            if text == "1":
-                self.tinfo = None
-                self.tinfo_msg = "[ OK ] Termux information refreshed."
-                self.tinfo_pending = False
-            elif text == "2":
-                self.tinfo_pending = True
-                self.tinfo_msg = "[ WARN ] Installs missing common tools with pkg. Type 9 + Enter to confirm."
-            elif text == "9" and self.tinfo_pending:
-                tools = self.tinfo["tools"] if self.tinfo else termuxinfo.tool_status()
-                ok, message = self.busy("Installing missing tools", termuxinfo.install_missing, tools)
-                self.tinfo_msg = message
-                self.tinfo_pending = False
-                self.tinfo = None
-                self.status = "[ OK ] Install finished." if ok else "[ ERR ] Install failed."
-            elif text == "9":
-                self.status = "[ INFO ] Nothing to confirm. Type 2 first."
+            tools = self.tinfo["tools"] if self.tinfo else []
+            if self.tinfo_mode == "remove":
+                choices = termuxinfo.removable_tools(tools)
+                if text == "9":
+                    if self.tinfo_action == "remove" and self.tinfo_target:
+                        ok, message = self.busy("Removing tool", termuxinfo.uninstall_package,
+                                                self.tinfo_target["pkg"])
+                        self.tinfo_msg = message
+                        self.status = "[ OK ] Removed." if ok else "[ ERR ] Remove failed."
+                        self.tinfo_mode = self.tinfo_action = self.tinfo_target = None
+                        self.tinfo = None
+                    else:
+                        self.status = "[ INFO ] Choose a tool number first."
+                elif text.isdigit() and 1 <= int(text) <= len(choices):
+                    self.tinfo_target = choices[int(text) - 1]
+                    self.tinfo_action = "remove"
+                    self.tinfo_msg = (f"[ WARN ] Remove {self.tinfo_target['cmd']} "
+                                      f"(pkg {self.tinfo_target['pkg']})? Type 9 + Enter. 0 cancels.")
+                else:
+                    self.invalid(raw, f"1-{len(choices)}")
             else:
-                self.invalid(raw, "1-2")
+                if text == "1":
+                    self.tinfo = None
+                    self.tinfo_msg = "[ OK ] Termux information refreshed."
+                    self.tinfo_action = None
+                elif text == "2":
+                    self.tinfo_action = "install"
+                    self.tinfo_msg = "[ WARN ] Installs missing common tools with pkg. Type 9 + Enter to confirm."
+                elif text == "3":
+                    self.tinfo_mode = "remove"
+                    self.tinfo_action = None
+                    self.tinfo_msg = "[ INFO ] Pick a tool number to remove. Core tools are protected."
+                elif text == "9" and self.tinfo_action == "install":
+                    ok, message = self.busy("Installing missing tools", termuxinfo.install_missing, tools)
+                    self.tinfo_msg = message
+                    self.tinfo_action = None
+                    self.tinfo = None
+                    self.status = "[ OK ] Install finished." if ok else "[ ERR ] Install failed."
+                elif text == "9":
+                    self.status = "[ INFO ] Nothing to confirm. Type 2 or 3 first."
+                else:
+                    self.invalid(raw, "1-3")
         elif self.route == "cleaner":
             if text == "1":
                 self.clean_rows = None

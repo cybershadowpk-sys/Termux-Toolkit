@@ -4,7 +4,7 @@
 
 ![System intelligence](assets/screenshot-2.jpg)
 
-**Team:** CyberShadowPakistan · **Developer:** ShahidHackerBoy · **Version:** 1.2.0
+**Team:** CyberShadowPakistan · **Developer:** ShahidHackerBoy · **Version:** 1.0
 
 A full-screen hacker-style toolkit for Android Termux. It shows real device information
 (health score, CPU, thermal, RAM, storage, network, processes) with a live monitor.
@@ -58,7 +58,7 @@ Everything is number + Enter. No touch needed.
 | `3` | Process Monitor |
 | `4` | Configuration (animations, colors, theme, speed, refresh rate) |
 | `5` | Termux Cleaner (measure and clear the package cache, safe) |
-| `6` | Termux Full Info (every installed package, tools present or missing, environment; install missing tools with confirmation) |
+| `6` | Termux Full Info: every installed package, tools present or missing, your Termux activity (shell history, recent files, git projects), environment. Inside: `2` installs missing common tools, `3` removes a tool you pick (core tools are protected). Both need `9` + Enter to confirm. |
 | `0` | Back to the dashboard (single 0 + Enter). Leading zeros work: `01`, `02`... |
 | `00` | **Exit the toolkit** |
 

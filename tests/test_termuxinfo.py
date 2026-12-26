@@ -36,3 +36,22 @@ class TermuxInfoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoveAndActivityTests(unittest.TestCase):
+    def test_core_tools_are_never_removable(self):
+        rows = [{"cmd": "git", "pkg": "git", "installed": True},
+                {"cmd": "python3", "pkg": "python", "installed": True},
+                {"cmd": "jq", "pkg": "jq", "installed": True},
+                {"cmd": "wget", "pkg": "wget", "installed": False}]
+        self.assertEqual([row["cmd"] for row in termuxinfo.removable_tools(rows)], ["jq"])
+
+    def test_uninstall_refuses_protected_package(self):
+        ok, message = termuxinfo.uninstall_package("python")
+        self.assertFalse(ok)
+        self.assertIn("protected", message)
+
+    def test_activity_has_expected_keys(self):
+        act = termuxinfo.activity()
+        for key in ("history_file", "history", "recent", "repos", "python_packages"):
+            self.assertIn(key, act)

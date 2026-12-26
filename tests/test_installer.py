@@ -75,7 +75,7 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(upper.is_symlink(), "the uppercase command must exist")
         self.assertEqual(Path(os.readlink(link)).resolve(), (self.home / "launcher.sh").resolve())
         out = subprocess.run([str(link), "--version"], env=self.env, capture_output=True, text=True)
-        self.assertIn("1.2.0", out.stdout)
+        self.assertIn("1.0.0", out.stdout)
 
         second = self.run_script("install.sh")
         self.assertEqual(second.returncode, 0, second.stdout + second.stderr)

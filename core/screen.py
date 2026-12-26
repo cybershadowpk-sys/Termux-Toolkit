@@ -111,20 +111,28 @@ class Screen:
     def draw(self, lines, footer, pinned=()):
         """Redraw the whole screen in one write.
 
-        `lines` scrolls in the main area. `pinned` (the command prompt) always stays
-        visible just above the footer, even on small screens. The footer is the last row.
-        Text stops one column before the right edge, so terminals never wrap or cut borders.
+        `lines` is the scrolling content. `pinned` is the command prompt: it sits right
+        under the content, and moves to the bottom (above the footer) only when the content
+        fills the screen. The footer is always the last row. Text stops one column before
+        the right edge, so terminals never wrap or cut borders.
         """
         columns, rows = self.size()
         width = columns - 1
         pinned = list(pinned)[: max(0, rows - 3)]
         body_rows = rows - 1 - len(pinned)
-        parts = []
+        content = min(len(lines), body_rows)
+        if content + len(pinned) <= rows - 1:
+            start = content
+        else:
+            start = body_rows
+        grid = [""] * (rows - 1)
         for row in range(body_rows):
-            text = lines[row] if row < len(lines) else ""
-            parts.append(f"\x1b[{row + 1};1H{clip(text, width)}{RESET}\x1b[K")
+            grid[row] = lines[row] if row < len(lines) else ""
         for offset, text in enumerate(pinned):
-            parts.append(f"\x1b[{body_rows + offset + 1};1H{clip(text, width)}{RESET}\x1b[K")
+            grid[start + offset] = text
+        parts = []
+        for row, text in enumerate(grid):
+            parts.append(f"\x1b[{row + 1};1H{clip(text, width)}{RESET}\x1b[K")
         parts.append(f"\x1b[{rows};1H{GREY}{clip(footer, width)}{RESET}\x1b[K")
         self._write(CURSOR_HIDE + "\x1b[H" + "".join(parts))
 
