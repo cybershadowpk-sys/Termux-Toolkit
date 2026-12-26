@@ -108,18 +108,23 @@ class Screen:
         columns, rows = shutil.get_terminal_size((80, 24))
         return max(20, columns), max(8, rows)
 
-    def draw(self, lines, footer):
-        """Redraw the whole screen in one write. The last row is the footer.
+    def draw(self, lines, footer, pinned=()):
+        """Redraw the whole screen in one write.
 
-        Text stops one column before the right edge, so terminals never
-        wrap or cut the right-hand borders.
+        `lines` scrolls in the main area. `pinned` (the command prompt) always stays
+        visible just above the footer, even on small screens. The footer is the last row.
+        Text stops one column before the right edge, so terminals never wrap or cut borders.
         """
         columns, rows = self.size()
         width = columns - 1
+        pinned = list(pinned)[: max(0, rows - 3)]
+        body_rows = rows - 1 - len(pinned)
         parts = []
-        for row in range(rows - 1):
+        for row in range(body_rows):
             text = lines[row] if row < len(lines) else ""
             parts.append(f"\x1b[{row + 1};1H{clip(text, width)}{RESET}\x1b[K")
+        for offset, text in enumerate(pinned):
+            parts.append(f"\x1b[{body_rows + offset + 1};1H{clip(text, width)}{RESET}\x1b[K")
         parts.append(f"\x1b[{rows};1H{GREY}{clip(footer, width)}{RESET}\x1b[K")
         self._write(CURSOR_HIDE + "\x1b[H" + "".join(parts))
 

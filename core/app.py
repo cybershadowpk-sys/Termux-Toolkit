@@ -23,6 +23,8 @@ from core import settings
 from core import ui
 from core.screen import Screen
 from core.version import DEVELOPER
+from modules.system import cleaner
+from modules.system import termuxinfo
 from modules.system import live
 from modules.system import processes
 from modules.system import sysinfo
@@ -36,9 +38,11 @@ MENU_ITEMS = [
     ("02", "LIVE SYSTEM MONITOR", "Real-time CPU \u00b7 RAM \u00b7 Network visualization"),
     ("03", "PROCESS MONITOR", "Active processes \u00b7 Memory consumption"),
     ("04", "CONFIGURATION", "Interface \u00b7 Color themes \u00b7 Animations \u00b7 Refresh rate"),
+    ("05", "TERMUX CLEANER", "Measure and clear package cache (safe)"),
+    ("06", "TERMUX FULL INFO", "Every package, installed tools, environment"),
 ]
 EXIT_ITEM = ("00", "EXIT TOOLKIT", "")
-ROUTE_KEYS = {"1": "sysinfo", "2": "live", "3": "processes", "4": "config"}
+ROUTE_KEYS = {"1": "sysinfo", "2": "live", "3": "processes", "4": "config", "5": "cleaner", "6": "termuxinfo"}
 REFRESH_PRESETS = (0.5, 1.0, 2.0, 5.0, 10.0)
 SPEEDS = ("slow", "normal", "fast")
 HINTS = {
@@ -47,8 +51,11 @@ HINTS = {
     "live": "1 refresh   0 back   00 EXIT",
     "processes": "1 refresh   up/down scroll   0 back   00 EXIT",
     "config": "1-7 change   8 reload   0 back   00 EXIT",
+    "cleaner": "1 scan   2 clean package cache   0 back   00 EXIT",
+    "termuxinfo": "1 refresh   2 install missing tools   0 back   00 EXIT",
 }
 CLEAR_RE = re.compile(r"\x1b\[2J\x1b\[H")
+PROMPT_ROUTES = ("dashboard", "sysinfo", "processes", "config", "termuxinfo", "cleaner")
 
 
 def normalize_choice(raw):
@@ -124,6 +131,12 @@ class App:
         self.live_due = 0.0
         self.anim_due = 0.0
         self.input_buf = ""  # digits typed on the prompt, chosen with Enter
+        self.clean_rows = None
+        self.clean_msg = ""
+        self.clean_pending = False
+        self.tinfo = None
+        self.tinfo_msg = ""
+        self.tinfo_pending = False
 
     # ----- helpers -----
 
@@ -171,12 +184,20 @@ class App:
             self.live_due = 0.0
         if route == "processes":
             self.proc_snapshot = None
+        if route == "termuxinfo":
+            self.tinfo = None
+            self.tinfo_msg = ""
+            self.tinfo_pending = False
+        if route == "cleaner":
+            self.clean_rows = None
+            self.clean_msg = ""
+            self.clean_pending = False
 
     def refresh(self):
         if self.route == "sysinfo":
             self.sys_data = None
             self.deep_result = None
-            self.status = "Refreshed."
+            self.status = "[ OK ] Refreshed."
         elif self.route == "live":
             self.live_due = 0.0
         elif self.route == "processes":
@@ -185,7 +206,7 @@ class App:
         elif self.route == "config":
             self.cfg.update(settings.load(CONFIG_DIR))
             apply_runtime(self.cfg)
-            self.status = "Settings reloaded."
+            self.status = "[ OK ] Settings reloaded."
 
     def error_lines(self, exc):
         return [
@@ -207,24 +228,33 @@ class App:
                 max(36, min(columns - 1, 76)), DEVELOPER, detect_platform(), MENU_ITEMS, EXIT_ITEM,
                 shimmer=self.frame if self.cfg["color_animations"] else 0,
                 pulse=self.frame % 2 == 0,
+                glitch=self.cfg["color_animations"] and self.frame % 11 == 0,
             )
             lines = lines[:-2]  # the prompt is drawn by prompt_lines() below the menu
-            return lines + self.prompt_lines()
+            return lines 
         if self.route == "sysinfo":
             if self.sys_data is None:
                 self.sys_data = self.busy("Scanning system", col.collect_all)
             body = capture(sysinfo.print_report, self.sys_data)
             if self.deep_result is not None:
                 body += [""] + capture(sysinfo.render_deep_scan, self.deep_result)
-            return body + self.prompt_lines()
+            return body 
         if self.route == "live":
             return self.live_text or [""]
         if self.route == "processes":
             if self.proc_snapshot is None:
                 self.proc_snapshot, self.proc_total = self.busy("Reading processes", _process_snapshot)
-            return capture(processes.render, self.proc_snapshot, self.proc_total) + self.prompt_lines()
+            return capture(processes.render, self.proc_snapshot, self.proc_total) 
         if self.route == "config":
-            return capture(self.render_config) + self.prompt_lines()
+            return capture(self.render_config) 
+        if self.route == "termuxinfo":
+            if self.tinfo is None:
+                self.tinfo = self.busy("Reading Termux packages and tools", termuxinfo.scan)
+            return capture(termuxinfo.render, self.tinfo, self.tinfo_msg) 
+        if self.route == "cleaner":
+            if self.clean_rows is None:
+                self.clean_rows = self.busy("Measuring caches", cleaner.scan)
+            return capture(cleaner.render, self.clean_rows, self.clean_msg) 
         return []
 
     def render_config(self):
@@ -262,21 +292,25 @@ class App:
             cfg["refresh_seconds"] = later[0] if later else REFRESH_PRESETS[0]
         settings.save(CONFIG_DIR, cfg)
         apply_runtime(cfg)
-        self.status = "Saved."
+        self.status = "[ OK ] Settings saved."
+
+    def invalid(self, raw, valid):
+        self.status = f"[ ERR ] OPERATION {raw} NOT FOUND :: valid {valid}  |  0 BACK  |  00 EXIT"
 
     def submit(self):
-        """Enter pressed: act on the typed number."""
-        text = self.input_buf
+        """Enter pressed: act on the typed number. Leading zeros are fine (01 = 1)."""
+        raw = self.input_buf
         self.input_buf = ""
-        if not text:
+        if not raw:
             return
-        if text == "00":
+        if raw == "00":
             logging.info("exit requested with 00")
             self.quit = True
             return
+        text = str(int(raw)) if raw.isdigit() else raw
         if text == "0":
             if self.route == "dashboard":
-                self.status = "Type 00 + Enter to exit."
+                self.status = "[ INFO ] Already on the dashboard. Type 00 + Enter to exit."
             else:
                 self.go("dashboard")
             return
@@ -284,30 +318,66 @@ class App:
             if text in ROUTE_KEYS:
                 self.go(ROUTE_KEYS[text])
             else:
-                self.status = f"No option {text}. Type 1 to 4, or 00 to exit."
+                self.invalid(raw, "01-06")
         elif self.route == "sysinfo":
             if text == "1":
                 self.refresh()
             elif text == "2":
                 self.deep_result = self.busy("Scanning Termux home", col.scan_home)
-                self.status = "Deep scan finished."
+                self.status = "[ OK ] Deep scan finished."
             elif text == "3" and self.sys_data is not None:
                 path = sysinfo.save_report(self.sys_data, ROOT / "logs")
-                self.status = f"Saved: {path.name}"
+                self.status = f"[ OK ] Report saved: {path.name}"
             else:
-                self.status = f"No option {text} here."
+                self.invalid(raw, "1-3")
         elif self.route in ("live", "processes"):
             if text == "1":
                 self.refresh()
             else:
-                self.status = f"No option {text} here."
+                self.invalid(raw, "1")
+        elif self.route == "termuxinfo":
+            if text == "1":
+                self.tinfo = None
+                self.tinfo_msg = "[ OK ] Termux information refreshed."
+                self.tinfo_pending = False
+            elif text == "2":
+                self.tinfo_pending = True
+                self.tinfo_msg = "[ WARN ] Installs missing common tools with pkg. Type 9 + Enter to confirm."
+            elif text == "9" and self.tinfo_pending:
+                tools = self.tinfo["tools"] if self.tinfo else termuxinfo.tool_status()
+                ok, message = self.busy("Installing missing tools", termuxinfo.install_missing, tools)
+                self.tinfo_msg = message
+                self.tinfo_pending = False
+                self.tinfo = None
+                self.status = "[ OK ] Install finished." if ok else "[ ERR ] Install failed."
+            elif text == "9":
+                self.status = "[ INFO ] Nothing to confirm. Type 2 first."
+            else:
+                self.invalid(raw, "1-2")
+        elif self.route == "cleaner":
+            if text == "1":
+                self.clean_rows = None
+                self.clean_msg = "[ OK ] Caches measured again."
+                self.clean_pending = False
+            elif text == "2":
+                self.clean_pending = True
+                self.clean_msg = "[ WARN ] Runs 'pkg clean' (downloaded package files only). Type 9 + Enter to confirm."
+            elif text == "9" and self.clean_pending:
+                ok, message = self.busy("Cleaning package cache", cleaner.clean_package_cache)
+                self.clean_msg = f"[ {'OK' if ok else 'ERR'} ] {message}"
+                self.clean_pending = False
+                self.clean_rows = None
+            elif text == "9":
+                self.status = "[ INFO ] Nothing to confirm. Type 2 first."
+            else:
+                self.invalid(raw, "1-2")
         elif self.route == "config":
             if text in ("1", "2", "3", "4", "5", "6"):
                 self.change_setting(text)
             elif text == "7":
                 self.refresh()
             else:
-                self.status = f"No setting {text}. Type 1 to 7."
+                self.invalid(raw, "1-7")
 
     def handle(self, key):
         """Handle one key press. Numbers are typed, Enter applies them, arrows scroll."""
@@ -353,9 +423,10 @@ class App:
     # ----- main loop -----
 
     def draw(self, body):
-        rows = self.scr.size()[1] - 1
+        pinned = self.prompt_lines() if self.route in PROMPT_ROUTES else []
+        rows = self.scr.size()[1] - 1 - len(pinned)
         self.scroll = max(0, min(self.scroll, max(0, len(body) - rows)))
-        self.scr.draw(body[self.scroll:], self.footer())
+        self.scr.draw(body[self.scroll:], self.footer(), pinned)
 
     def run(self):
         with Screen() as scr:

@@ -166,6 +166,39 @@ def shimmer_title(text, frames=12):
     print()
 
 
+def matrix_rain(seconds=1.6):
+    """Falling green characters across the whole screen, then cleared. Decorative only."""
+    if not is_enabled() or not _color_anim:
+        return
+    columns, rows = shutil.get_terminal_size((80, 24))
+    columns = min(columns, 120)
+    glyphs = "01アイウ#$%&*<>/\\[]{}"
+    rng = random.Random()
+    drops = [rng.randint(-rows, 0) for _ in range(columns)]
+    speeds = [rng.choice((1, 1, 2)) for _ in range(columns)]
+    frames = max(1, int(seconds / 0.05))
+    sys.stdout.write("\x1b[2J")
+    for _ in range(frames):
+        buffer = []
+        for x in range(columns):
+            head = drops[x]
+            if 0 <= head < rows:
+                buffer.append(f"\x1b[{head + 1};{x + 1}H" + ui.paint(rng.choice(glyphs), ui.BOLD, ui.WHITE))
+            for trail in range(1, 6):
+                y = head - trail
+                if 0 <= y < rows:
+                    color = ui.GREEN if trail < 3 else ui.GREY
+                    buffer.append(f"\x1b[{y + 1};{x + 1}H" + ui.paint(rng.choice(glyphs), color))
+            drops[x] = head + speeds[x]
+            if drops[x] - 6 > rows:
+                drops[x] = rng.randint(-rows // 2, 0)
+        sys.stdout.write("".join(buffer))
+        sys.stdout.flush()
+        _pause(0.05)
+    sys.stdout.write("\x1b[2J\x1b[H")
+    sys.stdout.flush()
+
+
 def decrypt(text, frames=16, delay=0.045):
     """Hacker-style reveal: random glyphs resolve into the title, left to right."""
     if not color_anim_enabled():
@@ -205,6 +238,7 @@ def splash(checks):
     if not is_enabled():
         return
     ui.clear()
+    matrix_rain()
     print()
     decrypt("  C S P   T E R M U X   T O O L K I T")
     typewriter("  Professional Termux Toolkit  \u00b7  boot sequence", 0.015)

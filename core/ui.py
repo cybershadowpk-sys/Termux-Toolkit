@@ -150,21 +150,35 @@ def _line(inner, styled, align="left"):
     return f"{border}  {' ' * left}{styled}{' ' * right}  {border}"
 
 
-def _title_styled(inner, shimmer=0):
+GLITCH_GLYPHS = "#$%&*<>/|01"
+
+
+def _title_styled(inner, shimmer=0, glitch=False):
+    """Gradient title. With glitch=True one letter flickers into a random symbol."""
     cw = inner - 4
     left = "\u25c8 CSP TERMUX TOOLKIT"
     right = f"VERSION {VERSION}"
     gap = cw - len(left) - len(right)
+    if glitch and _enabled and len(left) > 3:
+        import random
+        index = random.randrange(2, len(left))
+        glyph = random.choice(GLITCH_GLYPHS)
+        head = gradient(left[:index], shimmer)
+        flicker = paint(glyph, BOLD, CYAN)
+        tail = gradient(left[index + 1:], shimmer)
+        left_styled = head + flicker + tail
+    else:
+        left_styled = gradient(left, shimmer)
     if gap < 1:
-        return gradient(left, shimmer)
-    return gradient(left, shimmer) + " " * gap + paint(right, BOLD, WHITE)
+        return left_styled
+    return left_styled + " " * gap + paint(right, BOLD, WHITE)
 
 
 def _kv_styled(label, value, value_style=None):
     return paint(label, GREY) + paint(value, *(value_style or (SKY,)))
 
 
-def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pulse=True):
+def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pulse=True, glitch=False):
     """Full dashboard: brand header, operations list, footer and prompt line.
 
     Returns a list of lines. Every line inside the box has the same width.
@@ -173,7 +187,7 @@ def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pul
     inner = width - 2
     cw = inner - 4
     lines = [_edge(inner, "\u2554", "\u2557")]
-    lines.append(_line(inner, _title_styled(inner, shimmer)))
+    lines.append(_line(inner, _title_styled(inner, shimmer, glitch)))
     sweep = (shimmer * 2) % (cw + 12) - 6 if shimmer else -100  # scanner position, 0 when off
     cells = []
     for index in range(cw):

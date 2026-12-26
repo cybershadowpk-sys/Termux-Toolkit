@@ -1,6 +1,8 @@
 # CSP TERMUX TOOLKIT
 
-![CSP TERMUX TOOLKIT](assets/screenshot.jpg)
+![Dashboard](assets/screenshot.jpg)
+
+![System intelligence](assets/screenshot-2.jpg)
 
 **Team:** CyberShadowPakistan · **Developer:** ShahidHackerBoy · **Version:** 1.2.0
 
@@ -11,16 +13,31 @@ No root needed.
 - Channel: https://t.me/Cybershadowpk
 - Contact: https://t.me/ShahidHackerBoy
 
-## Install (one command)
+## Install (step by step, from a new Termux)
 
-Open Termux and paste this:
+Paste these one by one in Termux. Each line finishes before the next one starts.
 
 ```bash
+# 1. Update Termux package lists
+pkg update -y
+
+# 2. Upgrade installed packages
+pkg upgrade -y
+
+# 3. Install the tools the toolkit needs
+pkg install -y git python curl unzip
+
+# 4. Download and install CSP TERMUX TOOLKIT
 curl -fsSL https://raw.githubusercontent.com/cybershadowpk-sys/Termux-Toolkit/main/install.sh | bash
 ```
 
-The installer updates Termux packages, installs `git`, `python` and `curl`, downloads the
-toolkit to `~/CSP-TERMUX-TOOLKIT`, and creates the command. Running it again just updates.
+Or do all four in one go:
+
+```bash
+pkg update -y && pkg upgrade -y && pkg install -y git python curl unzip && curl -fsSL https://raw.githubusercontent.com/cybershadowpk-sys/Termux-Toolkit/main/install.sh | bash
+```
+
+The installer creates the commands `CSP-TERMUX-TOOLKIT` and `csp-termux`. Running it again only updates.
 
 ## Start the toolkit
 
@@ -40,7 +57,9 @@ Everything is number + Enter. No touch needed.
 | `2` | Live System Monitor |
 | `3` | Process Monitor |
 | `4` | Configuration (animations, colors, theme, speed, refresh rate) |
-| `0` | Back to the dashboard |
+| `5` | Termux Cleaner (measure and clear the package cache, safe) |
+| `6` | Termux Full Info (every installed package, tools present or missing, environment; install missing tools with confirmation) |
+| `0` | Back to the dashboard (single 0 + Enter). Leading zeros work: `01`, `02`... |
 | `00` | **Exit the toolkit** |
 
 Inside a screen, its own numbers are shown at the bottom. Up/Down scroll long screens.

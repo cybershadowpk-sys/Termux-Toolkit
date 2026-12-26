@@ -159,13 +159,86 @@ class FullScreenTests(unittest.TestCase):
         s.send(b"4\r")
         s.read_until(b"CONFIGURATION")
         s.send(b"3\r")  # toggle colors off
-        s.read_until(b"Saved.")
+        s.read_until(b"Settings saved.")
         s.send(b"0\r")
         s.read_until(b"SYSTEM OPERATIONS")
         s.send(b"00\r")
         self.assertEqual(s.finish(), 0)
         saved = json.loads((Path(self.cfg) / "settings.json").read_text(encoding="utf-8"))
         self.assertFalse(saved["color"])
+
+
+class CleanerScreenTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        _quiet_config(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_cleaner_opens_and_back_returns(self):
+        s = Session(self.tmp.name)
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"5\r")
+        s.read_until(b"TERMUX CLEANER")
+        s.send(b"0\r")
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"00\r")
+        self.assertEqual(s.finish(), 0)
+        self.assertEqual(s.after, s.before)
+
+
+class AnimatedBootTests(unittest.TestCase):
+    def test_boot_with_full_animations_still_reaches_menu_and_restores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "settings.json").write_text(json.dumps({"animations": True, "color_animations": True}))
+            s = Session(tmp, cols=70, rows=40)
+            s.read_until(b"Boot complete", timeout=25)
+            s.read_until(b"SYSTEM OPERATIONS", timeout=25)
+            s.send(b"00\r")
+            self.assertEqual(s.finish(), 0)
+            self.assertEqual(s.after, s.before)
+
+
+class InputTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        _quiet_config(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_leading_zero_numbers_work(self):
+        s = Session(self.tmp.name)
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"01\r")
+        s.read_until(b"HEALTH SCORE")
+        s.send(b"0\r")
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"02\r")
+        s.read_until(b"CPU LOAD")
+        s.send(b"0\r")
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"00\r")
+        self.assertEqual(s.finish(), 0)
+
+    def test_unknown_operation_shows_hacker_error(self):
+        s = Session(self.tmp.name)
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"28\r")
+        s.read_until(b"OPERATION 28 NOT FOUND")
+        s.send(b"00\r")
+        self.assertEqual(s.finish(), 0)
+
+    def test_termux_full_info_opens(self):
+        s = Session(self.tmp.name)
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"06\r")
+        s.read_until(b"TERMUX FULL INFO")
+        s.send(b"0\r")
+        s.read_until(b"SYSTEM OPERATIONS")
+        s.send(b"00\r")
+        self.assertEqual(s.finish(), 0)
 
 
 class NoTerminalTests(unittest.TestCase):

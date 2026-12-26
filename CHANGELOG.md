@@ -1,6 +1,21 @@
 # Changelog
 
 ## [1.2.0]
+### Added
+- Termux Full Info (`6`): every installed package with version, the common tools (installed or missing,
+  with their versions), and environment details. Missing tools can be installed after you confirm with 9.
+
+### Changed
+- Typing `01`, `02`... works the same as `1`, `2`...
+- Messages use a hacker style: `[ ERR ] OPERATION 28 NOT FOUND :: valid 01-06`.
+- The command prompt and status stay pinned at the bottom, so they never scroll out of view.
+
+### Added
+- Termux Cleaner (`5`): measures package and home caches, and clears the package cache with `pkg clean`
+  after you confirm with 9. Your home files are never deleted.
+- Heavy animations: Matrix rain on boot, decrypting title, title glitch on the dashboard, scanner sweep.
+- Full step-by-step install in the README, and two screenshots.
+
 ### Changed
 - Navigation is only numbers + Enter. Exit with `00` + Enter. `0` + Enter goes back. Letter keys no longer exit.
 - Hacker-style boot: the title decrypts from random glyphs. Dashboard divider has a moving scanner.
