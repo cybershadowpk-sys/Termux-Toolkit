@@ -174,7 +174,17 @@ def main_screen(width, operator, platform_name, items, exit_item, shimmer=0, pul
     cw = inner - 4
     lines = [_edge(inner, "\u2554", "\u2557")]
     lines.append(_line(inner, _title_styled(inner, shimmer)))
-    lines.append(_line(inner, paint("\u2501" * cw, BLUE)))
+    sweep = (shimmer * 2) % (cw + 12) - 6 if shimmer else -100  # scanner position, 0 when off
+    cells = []
+    for index in range(cw):
+        distance = abs(index - sweep)
+        if distance == 0:
+            cells.append(paint("\u2501", BOLD, WHITE))
+        elif distance <= 3:
+            cells.append(paint("\u2501", BOLD, CYAN))
+        else:
+            cells.append(paint("\u2501", BLUE))
+    lines.append(_line(inner, "".join(cells)))
     lines.append(_line(inner, paint(fit("ADVANCED SYSTEM INTELLIGENCE & MONITORING TOOLKIT", cw), CYAN)))
     lines.append(_line(inner, ""))
     lines.append(_line(inner, _kv_styled("OPERATOR  : ", operator, (WHITE, BOLD))))

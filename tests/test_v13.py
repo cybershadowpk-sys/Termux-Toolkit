@@ -72,7 +72,6 @@ class MenuTests(unittest.TestCase):
         self.assertEqual(app.normalize_choice("01"), "1")
         self.assertEqual(app.normalize_choice("4"), "4")
         self.assertEqual(app.normalize_choice("00"), "0")
-        self.assertEqual(app.normalize_choice(" EXIT "), "0")
         self.assertEqual(app.normalize_choice("9"), "9")
 
 

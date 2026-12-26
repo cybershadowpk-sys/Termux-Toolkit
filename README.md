@@ -53,19 +53,19 @@ csp-termux
 
 ## Screens and keys
 
-The toolkit opens full-screen (like a normal Linux full-screen app). When you exit, your Termux
-screen comes back exactly as it was.
+Everything is controlled by typing numbers and pressing Enter. No touch buttons.
 
-| Key | Action |
-|-----|--------|
-| Type 1 to 4, then Enter | Open System Intelligence, Live Monitor, Process Monitor, Configuration |
-| b | Back to the dashboard |
-| r | Refresh the current screen |
-| d | Deep storage scan (System Intelligence) |
-| s | Save a report (System Intelligence) |
+| Type, then Enter | Action |
+|------------------|--------|
+| 1 to 4 (dashboard) | Open System Intelligence, Live Monitor, Process Monitor, Configuration |
+| 1, 2, 3 (system screen) | Refresh, deep storage scan, save report |
+| 1 (live and process screens) | Refresh |
+| 1 to 6 (configuration) | Change that setting; 7 reloads settings |
+| 0 | Back to the dashboard |
+| **00** | **Exit the toolkit** |
 | Up / Down | Scroll long screens |
-| q (twice) or 0 then Enter | Exit the toolkit |
-| Ctrl+C | Exit the toolkit safely |
+
+Ctrl+C also exits safely. Your Termux screen comes back exactly as it was.
 
 ## Usage
 

@@ -4,6 +4,7 @@ Every effect checks is_enabled() first, so nothing animates when output is
 piped, when animations are off, or when the terminal is not interactive.
 Frame counts are small to keep CPU and battery use low.
 """
+import random
 import shutil
 import sys
 import threading
@@ -165,6 +166,28 @@ def shimmer_title(text, frames=12):
     print()
 
 
+def decrypt(text, frames=16, delay=0.045):
+    """Hacker-style reveal: random glyphs resolve into the title, left to right."""
+    if not color_anim_enabled():
+        print(ui.gradient(text))
+        return
+    glyphs = "01#$%&*<>/\\[]{}"
+    rng = random.Random()
+    for step in range(frames):
+        revealed = (step * len(text)) // max(1, frames - 1)
+        out = []
+        for index, char in enumerate(text):
+            if char == " " or index < revealed:
+                out.append(ui.gradient(char, step) if index < revealed else char)
+            else:
+                out.append(ui.paint(rng.choice(glyphs), ui.BOLD, ui.GREEN))
+        sys.stdout.write("\r" + "".join(out))
+        sys.stdout.flush()
+        _pause(delay)
+    sys.stdout.write("\r" + ui.gradient(text) + "\n")
+    sys.stdout.flush()
+
+
 def reveal(lines, delay=0.008):
     """Print menu lines with a quick top-to-bottom reveal."""
     if not is_enabled():
@@ -183,7 +206,7 @@ def splash(checks):
         return
     ui.clear()
     print()
-    shimmer_title("  C S P   T E R M U X   T O O L K I T", frames=12)
+    decrypt("  C S P   T E R M U X   T O O L K I T")
     typewriter("  Professional Termux Toolkit  \u00b7  boot sequence", 0.015)
     print()
     for label, good in checks:

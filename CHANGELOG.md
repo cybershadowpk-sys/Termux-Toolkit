@@ -2,6 +2,10 @@
 
 ## [1.2.0]
 ### Changed
+- Navigation is only numbers + Enter. Exit with `00` + Enter. `0` + Enter goes back. Letter keys no longer exit.
+- Hacker-style boot: the title decrypts from random glyphs. Dashboard divider has a moving scanner.
+
+### Changed
 - Command prompt now reads `╔══[ SHB@CYBERSHADOWPK ]══[ SYSTEM ACTIVE ]` and `╚══► EXECUTE_OPERATION :`.
   Type the number and press Enter.
 - Footer shows keyboard hints only. Touch buttons have been removed (no tap handling, no mouse mode).

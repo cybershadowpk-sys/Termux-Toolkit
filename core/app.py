@@ -1,8 +1,10 @@
 """Full-screen application for CSP TERMUX TOOLKIT.
 
-Screens: Dashboard, System Intelligence, Live Monitor, Process Monitor, Configuration.
-Each screen is drawn in the alternate screen buffer. Module output is captured
-and placed in the frame, so the monitoring code is reused unchanged.
+Everything is driven by numbers: type a number, press Enter.
+  00 + Enter   exit the toolkit
+  0  + Enter   back to the dashboard
+Module output is captured and drawn inside the frame; the monitoring code
+(collectors, health, live sampling, process reading) is reused unchanged.
 """
 import contextlib
 import io
@@ -40,19 +42,19 @@ ROUTE_KEYS = {"1": "sysinfo", "2": "live", "3": "processes", "4": "config"}
 REFRESH_PRESETS = (0.5, 1.0, 2.0, 5.0, 10.0)
 SPEEDS = ("slow", "normal", "fast")
 HINTS = {
-    "dashboard": "Type a number, then Enter   |   q twice to exit",
-    "sysinfo": "r refresh   d deep scan   s save   b back   q exit",
-    "live": "r refresh   b back   q exit",
-    "processes": "r refresh   up/down scroll   b back   q exit",
-    "config": "Type 1-7, then Enter   r reload   b back   q exit",
+    "dashboard": "Type a number + Enter     00 + Enter = EXIT",
+    "sysinfo": "1 refresh   2 deep scan   3 save   0 back   00 EXIT",
+    "live": "1 refresh   0 back   00 EXIT",
+    "processes": "1 refresh   up/down scroll   0 back   00 EXIT",
+    "config": "1-7 change   8 reload   0 back   00 EXIT",
 }
 CLEAR_RE = re.compile(r"\x1b\[2J\x1b\[H")
 
 
 def normalize_choice(raw):
-    """Accept '1' or '01' for options, '0', '00', 'q' or 'exit' to quit."""
+    """Kept for compatibility: '01' -> '1', '00' -> '0'."""
     raw = (raw or "").strip().lower()
-    if raw in ("00", "0", "q", "exit", "quit"):
+    if raw in ("00", "0"):
         return "0"
     if raw in ("01", "02", "03", "04"):
         return raw[1]
@@ -121,8 +123,7 @@ class App:
         self.live_text = []
         self.live_due = 0.0
         self.anim_due = 0.0
-        self.input_buf = ""     # digits typed on the SELECT line, chosen with Enter
-        self.exit_armed = False  # first q / 0 asks for confirmation; the second one exits
+        self.input_buf = ""  # digits typed on the prompt, chosen with Enter
 
     # ----- helpers -----
 
@@ -133,7 +134,7 @@ class App:
         def worker():
             try:
                 result["value"] = func(*args)
-            except BaseException as exc:  # re-raised below in the main thread
+            except BaseException as exc:  # re-raised in the main thread below
                 result["error"] = exc
 
         thread = threading.Thread(target=worker, daemon=True)
@@ -148,7 +149,7 @@ class App:
         return result.get("value")
 
     def prompt_lines(self):
-        """Command prompt under the menu. Type a number, then press Enter."""
+        """Command prompt under the screen. Type a number, then press Enter."""
         lines = [
             "",
             ui.paint("  \u2554\u2550\u2550[ SHB@CYBERSHADOWPK ]\u2550\u2550\u2550\u2550\u2550\u2550[ SYSTEM ACTIVE ]", ui.BLUE),
@@ -160,18 +161,8 @@ class App:
             lines.append(ui.paint("  " + self.status, ui.YELLOW))
         return lines
 
-    def request_exit(self):
-        """First request asks for confirmation; the second request exits."""
-        if self.exit_armed:
-            logging.info("exit confirmed by user")
-            self.quit = True
-        else:
-            self.exit_armed = True
-            self.status = "Press q again (or 0 then Enter) to exit"
-
     def go(self, route):
         logging.info("screen: %s -> %s", self.route, route)
-        self.exit_armed = False
         self.route = route
         self.scroll = 0
         self.status = ""
@@ -196,6 +187,16 @@ class App:
             apply_runtime(self.cfg)
             self.status = "Settings reloaded."
 
+    def error_lines(self, exc):
+        return [
+            "",
+            ui.paint("  This screen hit a problem, but the toolkit is still running.", ui.YELLOW),
+            ui.paint(f"  Reason: {exc}", ui.WHITE),
+            ui.paint("  Details are in logs/toolkit.log", ui.GREY),
+            "",
+            ui.paint("  Type 0 + Enter to go back, or 00 + Enter to exit.", ui.GREY),
+        ]
+
     # ----- screen bodies -----
 
     def build_body(self):
@@ -215,13 +216,13 @@ class App:
             body = capture(sysinfo.print_report, self.sys_data)
             if self.deep_result is not None:
                 body += [""] + capture(sysinfo.render_deep_scan, self.deep_result)
-            return body
+            return body + self.prompt_lines()
         if self.route == "live":
             return self.live_text or [""]
         if self.route == "processes":
             if self.proc_snapshot is None:
                 self.proc_snapshot, self.proc_total = self.busy("Reading processes", _process_snapshot)
-            return capture(processes.render, self.proc_snapshot, self.proc_total)
+            return capture(processes.render, self.proc_snapshot, self.proc_total) + self.prompt_lines()
         if self.route == "config":
             return capture(self.render_config) + self.prompt_lines()
         return []
@@ -229,7 +230,7 @@ class App:
     def render_config(self):
         cfg = self.cfg
         on = lambda value: "ON" if value else "OFF"  # noqa: E731
-        ui.hero("CONFIGURATION  \u00b7  press 1-6 to change")
+        ui.hero("CONFIGURATION  \u00b7  type 1-6 to change")
         ui.section("PREFERENCES")
         ui.kv("1  Animations", on(cfg["animations"]))
         ui.kv("2  Color animations", on(cfg["color_animations"]))
@@ -257,56 +258,74 @@ class App:
         elif key == "5":
             cfg["anim_speed"] = SPEEDS[(SPEEDS.index(cfg["anim_speed"]) + 1) % len(SPEEDS)]
         elif key == "6":
-            presets = REFRESH_PRESETS
-            current = cfg["refresh_seconds"]
-            later = [value for value in presets if value > current]
-            cfg["refresh_seconds"] = later[0] if later else presets[0]
+            later = [value for value in REFRESH_PRESETS if value > cfg["refresh_seconds"]]
+            cfg["refresh_seconds"] = later[0] if later else REFRESH_PRESETS[0]
         settings.save(CONFIG_DIR, cfg)
         apply_runtime(cfg)
         self.status = "Saved."
 
     def submit(self):
         """Enter pressed: act on the typed number."""
-        text = normalize_choice(self.input_buf)
+        text = self.input_buf
         self.input_buf = ""
         if not text:
             return
+        if text == "00":
+            logging.info("exit requested with 00")
+            self.quit = True
+            return
+        if text == "0":
+            if self.route == "dashboard":
+                self.status = "Type 00 + Enter to exit."
+            else:
+                self.go("dashboard")
+            return
         if self.route == "dashboard":
-            if text in ROUTE_KEYS.values() or text in ROUTE_KEYS:
-                self.go(ROUTE_KEYS.get(text, text))
-            elif text == "0":
-                self.request_exit()
+            if text in ROUTE_KEYS:
+                self.go(ROUTE_KEYS[text])
             else:
-                self.status = f"No option {text}. Choose 1 to 4, or 0 to exit."
+                self.status = f"No option {text}. Type 1 to 4, or 00 to exit."
+        elif self.route == "sysinfo":
+            if text == "1":
+                self.refresh()
+            elif text == "2":
+                self.deep_result = self.busy("Scanning Termux home", col.scan_home)
+                self.status = "Deep scan finished."
+            elif text == "3" and self.sys_data is not None:
+                path = sysinfo.save_report(self.sys_data, ROOT / "logs")
+                self.status = f"Saved: {path.name}"
+            else:
+                self.status = f"No option {text} here."
+        elif self.route in ("live", "processes"):
+            if text == "1":
+                self.refresh()
+            else:
+                self.status = f"No option {text} here."
         elif self.route == "config":
-            if text in ("1", "2", "3", "4", "5", "6", "7"):
+            if text in ("1", "2", "3", "4", "5", "6"):
                 self.change_setting(text)
+            elif text == "7":
+                self.refresh()
             else:
-                self.status = f"No setting {text}. Choose 1 to 7."
-        else:
-            self.status = "Numbers work on the dashboard and configuration. Use the letters here."
+                self.status = f"No setting {text}. Type 1 to 7."
 
     def handle(self, key):
-        self.status = ""
-        if key not in ("q", "enter") and self.exit_armed:
-            self.exit_armed = False  # any other key cancels the exit request
+        """Handle one key press. Numbers are typed, Enter applies them, arrows scroll."""
         if key == "closed":
             logging.info("terminal closed; leaving")
             self.quit = True
             return
         if key == "enter":
+            self.status = ""
             self.submit()
             return
         if key == "backspace":
             self.input_buf = self.input_buf[:-1]
             return
         if len(key) == 1 and key.isdigit():
+            self.status = ""
             if len(self.input_buf) < 2:
                 self.input_buf += key
-            return
-        self.input_buf = ""  # any other key cancels a half-typed number
-        if key == "q":
-            self.request_exit()
             return
         if key == "up":
             self.scroll -= 1
@@ -320,41 +339,18 @@ class App:
             self.scroll = 0
         elif key == "end":
             self.scroll = 10 ** 6
-        elif key == "r":
-            self.refresh()
-        elif key in ("b", "esc", "0") and self.route != "dashboard":
-            self.go("dashboard")
-        elif self.route == "dashboard":
-            if key in ROUTE_KEYS:
-                self.go(ROUTE_KEYS[key])
-            elif key == "0":
-                self.request_exit()
-        elif self.route == "sysinfo":
-            if key == "d":
-                self.deep_result = self.busy("Scanning Termux home", col.scan_home)
-                self.status = "Deep scan finished."
-            elif key == "s" and self.sys_data is not None:
-                path = sysinfo.save_report(self.sys_data, ROOT / "logs")
-                self.status = f"Saved: {path.name}"
+        elif key == "esc":
+            self.input_buf = ""
+        # any other key (letters, symbols) is ignored, so typos cannot exit the app
 
     def footer(self):
         """Keyboard hints for the bottom row. A status message goes first so it is never cut off."""
         hints = HINTS.get(self.route, "")
-        if self.status and self.route not in ("dashboard", "config"):
+        if self.status and self.route != "dashboard":
             return f" {self.status}   |   {hints}"
         return hints
 
     # ----- main loop -----
-
-    def error_lines(self, exc):
-        return [
-            "",
-            ui.paint("  This screen hit a problem, but the toolkit is still running.", ui.YELLOW),
-            ui.paint(f"  Reason: {exc}", ui.WHITE),
-            ui.paint("  Details are in logs/toolkit.log", ui.GREY),
-            "",
-            ui.paint("  Press b to go back to the dashboard, or q twice to exit.", ui.GREY),
-        ]
 
     def draw(self, body):
         rows = self.scr.size()[1] - 1
@@ -374,14 +370,14 @@ class App:
                         data = live.sample(self.live_state)
                         self.live_text = capture(
                             live.render_frame, self.live_state, data,
-                            self.cfg["refresh_seconds"], "LIVE MONITOR  \u00b7  b back  \u00b7  q exit")
+                            self.cfg["refresh_seconds"], "LIVE MONITOR  \u00b7  0 back  \u00b7  00 exit")
                     except Exception as exc:  # keep the app open; show the problem on the screen
                         logging.exception("live monitor error")
                         self.live_text = self.error_lines(exc)
                     self.live_due = now + self.cfg["refresh_seconds"]
                     self.dirty = True
-                if self.route == "dashboard" and anim.is_enabled() and now >= self.anim_due:
-                    self.anim_due = now + 0.6
+                if self.route in ("dashboard", "sysinfo", "config") and anim.is_enabled() and now >= self.anim_due:
+                    self.anim_due = now + 0.25
                     self.dirty = True
                 size = scr.size()
                 if size != last_size:
